@@ -34,11 +34,14 @@ export function Chat() {
   // back to the composer so keyboard users are never dropped on <body>.
   const focusComposer = () => inputRef.current?.focus();
 
-  // Stop disappears when the turn ends on its own; don't strand focus on it.
+  // Stop unmounts when the turn ends on its own. Only if it had focus, move
+  // focus to the composer; otherwise leave it, e.g. a user reading the reply.
+  const stopFocused = useRef(false);
   const wasTurnOpen = useRef(turnOpen);
   useEffect(() => {
-    if (wasTurnOpen.current && !turnOpen && document.activeElement === document.body) {
-      focusComposer();
+    if (wasTurnOpen.current && !turnOpen && stopFocused.current) {
+      stopFocused.current = false;
+      if (document.activeElement === document.body) focusComposer();
     }
     wasTurnOpen.current = turnOpen;
   }, [turnOpen]);
@@ -162,6 +165,13 @@ export function Chat() {
             <Button
               type="button"
               variant="outline"
+              onFocus={() => {
+                stopFocused.current = true;
+              }}
+              onBlur={(event) => {
+                // Unmounting can fire blur too; that must not count as leaving.
+                if (event.currentTarget.isConnected) stopFocused.current = false;
+              }}
               onClick={() => {
                 void agent.cancel();
                 focusComposer();

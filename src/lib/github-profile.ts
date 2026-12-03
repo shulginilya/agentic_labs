@@ -23,3 +23,18 @@ export function profileFields(profile: GitHubProfile): ProfileFields | null {
   const image = typeof profile?.avatar_url === "string" ? profile.avatar_url : null;
   return { login, name, image };
 }
+
+type SessionWithUser = { user: { login?: string | null } };
+
+/**
+ * Session callback: copy the stored GitHub login onto the session. The proxy
+ * checks `session.user.login` against the allowlist, and Auth.js's database
+ * session user carries only name, email and image.
+ */
+export function withLogin<S extends SessionWithUser>(
+  session: S,
+  user: { login?: string | null },
+): S {
+  session.user.login = user.login ?? null;
+  return session;
+}

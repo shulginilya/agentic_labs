@@ -4,7 +4,7 @@ import GitHub from "next-auth/providers/github";
 import { getDb } from "@/db";
 import { accounts, sessions, users, verificationTokens } from "@/db/schema";
 import { updateUserProfile } from "@/db/users";
-import { profileFields, signInAllowed } from "@/lib/github-profile";
+import { profileFields, signInAllowed, withLogin } from "@/lib/github-profile";
 
 // The config is a function so the database client is created on the first
 // request, never at import time (a `next build` needs no database).
@@ -35,10 +35,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => ({
   callbacks: {
     // Refusing here sends the user to /sign-in?error=AccessDenied.
     signIn: ({ profile }) => signInAllowed(profile),
-    session({ session, user }) {
-      session.user.login = user.login ?? null;
-      return session;
-    },
+    session: ({ session, user }) => withLogin(session, user),
   },
   events: {
     // Keep the stored login current: the proxy and the eve channel check it on
