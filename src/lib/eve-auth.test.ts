@@ -74,4 +74,27 @@ describe("createAppSessionAuth", () => {
     const { auth } = setup({ ...valid, login: null });
     expect(await auth(request("authjs.session-token=tok-123"))).toBeNull();
   });
+
+  it("skips a cookie with malformed percent-encoding instead of throwing", async () => {
+    const { auth, lookup } = setup(valid);
+    expect(await auth(request("authjs.session-token=%E0%A4%A"))).toBeNull();
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it("refuses a session at the exact instant it expires", async () => {
+    const { auth } = setup({ ...valid, expires: NOW });
+    expect(await auth(request("authjs.session-token=tok-123"))).toBeNull();
+  });
+
+  it("reads the allowlist on every request, so removing a login applies at once", async () => {
+    let allowlist = "octocat";
+    const auth = createAppSessionAuth({
+      lookupSession: async () => valid,
+      allowlist: () => allowlist,
+      now: () => NOW,
+    });
+    expect(await auth(request("authjs.session-token=tok-123"))).not.toBeNull();
+    allowlist = "someone-else";
+    expect(await auth(request("authjs.session-token=tok-123"))).toBeNull();
+  });
 });

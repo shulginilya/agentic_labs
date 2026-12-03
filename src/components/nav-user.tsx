@@ -27,7 +27,9 @@ export async function NavUser() {
         <div className="flex items-center gap-2 p-2 group-data-[collapsible=icon]:p-0">
           <Avatar className="size-8 rounded-lg">
             {session.user.image ? <AvatarImage src={session.user.image} alt={displayName} /> : null}
-            <AvatarFallback className="rounded-lg">{initials(displayName)}</AvatarFallback>
+            <AvatarFallback className="rounded-lg text-foreground">
+              {initials(displayName)}
+            </AvatarFallback>
           </Avatar>
           <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
             <span className="truncate font-medium" title={displayName}>

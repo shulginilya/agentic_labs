@@ -7,5 +7,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "src/**/*.test.tsx", "agent/**/*.test.ts"],
+    // Database tests need Postgres; they run with `pnpm test:db`.
+    exclude: ["**/node_modules/**", "**/*.db.test.ts"],
   },
 });

@@ -15,6 +15,7 @@ export function Chat() {
   const agent = useEveAgent();
   const [draft, setDraft] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const stickToBottom = useRef(true);
 
   const turnOpen = activeTurn(agent.view) !== undefined;
@@ -27,10 +28,20 @@ export function Chat() {
   const sessionInfo = session(agent.view);
   const turnFailure = failure(agent.view);
   // The session's own error carries eve's remedy hint, such as which credential to set.
-  const error = chatError(
-    agent.error,
-    turnFailure && { ...turnFailure, hint: turnFailure.hint ?? sessionInfo.error?.hint },
-  );
+  const error = chatError(agent.error, turnFailure, sessionInfo.error);
+
+  // New chat, Send and Stop disable or unmount themselves after use; send focus
+  // back to the composer so keyboard users are never dropped on <body>.
+  const focusComposer = () => inputRef.current?.focus();
+
+  // Stop disappears when the turn ends on its own; don't strand focus on it.
+  const wasTurnOpen = useRef(turnOpen);
+  useEffect(() => {
+    if (wasTurnOpen.current && !turnOpen && document.activeElement === document.body) {
+      focusComposer();
+    }
+    wasTurnOpen.current = turnOpen;
+  }, [turnOpen]);
 
   // Follow the reply as it streams, unless the user scrolled up to read.
   useEffect(() => {
@@ -46,6 +57,7 @@ export function Chat() {
     // A failed turn ends the session; continue in a fresh one instead of erroring.
     if (sessionInfo.status === "ended") agent.newSession();
     void agent.send(message);
+    focusComposer();
   }
 
   return (
@@ -55,7 +67,10 @@ export function Chat() {
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => agent.newSession()}
+          onClick={() => {
+            agent.newSession();
+            focusComposer();
+          }}
           disabled={agent.messages.length === 0}
         >
           <Plus aria-hidden />
@@ -67,6 +82,8 @@ export function Chat() {
         ref={listRef}
         role="log"
         aria-live="polite"
+        // Hold announcements while a reply streams, so it is read once, whole.
+        aria-busy={turnOpen}
         aria-label="Conversation"
         onScroll={(event) => {
           const el = event.currentTarget;
@@ -97,7 +114,7 @@ export function Chat() {
           ))
         )}
         {waitingForReply ? (
-          <div className="flex items-center gap-2 self-start rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2 self-start rounded-lg bg-muted px-3 py-2 text-sm text-foreground">
             <Loader2 aria-hidden className="size-4 animate-spin" />
             Thinking…
           </div>
@@ -126,6 +143,7 @@ export function Chat() {
             Message
           </label>
           <Textarea
+            ref={inputRef}
             id="chat-message"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
@@ -141,7 +159,14 @@ export function Chat() {
             className="max-h-48 min-h-12 flex-1 resize-none"
           />
           {turnOpen ? (
-            <Button type="button" variant="outline" onClick={() => void agent.cancel()}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                void agent.cancel();
+                focusComposer();
+              }}
+            >
               <Square aria-hidden />
               Stop
             </Button>

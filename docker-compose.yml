@@ -7,7 +7,8 @@ services:
       POSTGRES_PASSWORD: agentic
       POSTGRES_DB: agentic_labs
     ports:
-      - "5432:5432"
+      # Loopback only: the credentials below are public, so never expose this port.
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:

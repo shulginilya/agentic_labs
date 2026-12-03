@@ -27,4 +27,14 @@ describe("chatError", () => {
       }),
     ).toEqual({ message: "401 Unauthorized", hint: undefined });
   });
+
+  it("falls back to the session error's hint when the turn failure has none", () => {
+    expect(
+      chatError(
+        undefined,
+        { code: "MODEL_CALL_FAILED", message: "AI Gateway received no credentials." },
+        { code: "MODEL_CALL_FAILED", message: "ended", hint: "Set AI_GATEWAY_API_KEY." },
+      ),
+    ).toEqual({ message: "AI Gateway received no credentials.", hint: "Set AI_GATEWAY_API_KEY." });
+  });
 });

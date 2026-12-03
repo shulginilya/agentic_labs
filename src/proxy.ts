@@ -1,16 +1,16 @@
-import { type NextRequest, NextResponse } from "next/server";
+import { type NextFetchEvent, type NextRequest, NextResponse } from "next/server";
+import type { NextAuthRequest } from "next-auth";
 import { auth } from "@/auth";
 import { isAllowed } from "@/lib/allowlist";
 
 /**
- * Sends signed-out (or no longer allowlisted) visitors to /sign-in. Proxy runs on the Node.js runtime,
- * so `auth()` checks the database session on every matched request.
- * Public paths are excluded in the matcher below.
+ * Sends signed-out (or no longer allowlisted) visitors to /sign-in.
+ * `request.auth` is the database session Auth.js resolved for this request.
  */
-export async function proxy(request: NextRequest) {
-  const session = await auth();
+export function handleProxy(request: NextAuthRequest): NextResponse {
+  const user = request.auth?.user;
   // Re-check the allowlist so removing a login locks out its live sessions too.
-  if (session?.user && isAllowed(session.user.login, process.env.AUTH_ALLOWED_GITHUB_LOGINS)) {
+  if (user && isAllowed(user.login, process.env.AUTH_ALLOWED_GITHUB_LOGINS)) {
     return NextResponse.next();
   }
 
@@ -18,6 +18,20 @@ export async function proxy(request: NextRequest) {
   const callbackUrl = request.nextUrl.pathname + request.nextUrl.search;
   if (callbackUrl !== "/") signInUrl.searchParams.set("callbackUrl", callbackUrl);
   return NextResponse.redirect(signInUrl);
+}
+
+type ProxyHandler = (request: NextRequest, event: NextFetchEvent) => Promise<Response>;
+
+/**
+ * Runs `handleProxy` inside Auth.js. The wrapper form (not a bare `auth()`
+ * call) forwards Auth.js's rolling session cookie, so an active user's cookie
+ * keeps being extended. With a lazy config (see src/auth.ts) `auth(handler)`
+ * resolves to the wrapped handler, hence the `await`.
+ * Proxy runs on the Node.js runtime; Next.js needs a function declaration here.
+ */
+export async function proxy(request: NextRequest, event: NextFetchEvent): Promise<Response> {
+  const wrapped = (await auth(handleProxy)) as unknown as ProxyHandler;
+  return wrapped(request, event);
 }
 
 export const config = {

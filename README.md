@@ -24,7 +24,7 @@ drizzle/                  generated SQL migrations
 docker-compose.yml        local PostgreSQL
 ```
 
-- **Auth.** Sign-in is GitHub only, limited to the logins in `AUTH_ALLOWED_GITHUB_LOGINS`. An empty list lets nobody in. Sessions live in Postgres. The proxy re-checks the allowlist on every request, so removing a login locks out its existing sessions.
+- **Auth.** Sign-in is GitHub only, limited to the logins in `AUTH_ALLOWED_GITHUB_LOGINS`. An empty list lets nobody in. The stored login is refreshed from GitHub on every sign-in, so after a GitHub rename, update the allowlist to the new login. Sessions live in Postgres. The proxy re-checks the allowlist on every request, so removing a login locks out its existing sessions.
 - **Agent.** `next.config.ts` wraps the config with `withEve`. In development, `next dev` also starts `eve dev` and forwards `/eve/v1/*` to it. On Vercel, the agent deploys as its own service in the same project. The browser calls the agent on the app's own origin, and `agent/channels/eve.ts` accepts the Auth.js session cookie by looking the session up in Postgres.
 
 ## Local setup
@@ -68,10 +68,11 @@ Check that the app and the database are up with `curl localhost:3000/api/health`
 | `pnpm build`       | Production build of the Next.js app (what Vercel runs)                        |
 | `pnpm build:agent` | Builds the eve agent into `.output/` (needed for `pnpm start` outside Vercel) |
 | `pnpm build:all`   | `build:agent` then `build`                                                    |
-| `pnpm start`       | Serves the production build, including the built agent                        |
+| `pnpm start`       | Serves the production build and the agent (runs `eve build` first if missing) |
 | `pnpm typecheck`   | Generates route types and runs `tsc --noEmit`                                 |
 | `pnpm lint`        | ESLint                                                                        |
-| `pnpm test`        | Vitest, once (`pnpm test:watch` to watch)                                     |
+| `pnpm test`        | Unit tests with Vitest, once (`pnpm test:watch` to watch)                     |
+| `pnpm test:db`     | Database integration tests (`*.db.test.ts`); needs `docker compose up -d`     |
 | `pnpm format`      | Prettier, writing changes (`pnpm format:check` only checks)                   |
 | `pnpm db:generate` | Creates a SQL migration in `drizzle/` from changes to `src/db/schema.ts`      |
 | `pnpm db:migrate`  | Applies pending migrations to `DATABASE_URL`                                  |
@@ -79,7 +80,7 @@ Check that the app and the database are up with `curl localhost:3000/api/health`
 
 To change the schema, edit `src/db/schema.ts`, run `pnpm db:generate --name <change>`, review the SQL, then run `pnpm db:migrate`.
 
-To run a production build locally, run `pnpm build:all`, set `AUTH_TRUST_HOST=true` in `.env.local`, then run `pnpm start`.
+To run a production build locally, set `AUTH_TRUST_HOST=true` in `.env.local`, then run `pnpm build && pnpm start`.
 
 ## Environment variables
 

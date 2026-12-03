@@ -32,7 +32,13 @@ export function readSessionToken(cookieHeader: string | null): string | null {
   }
   for (const name of SESSION_COOKIE_NAMES) {
     const value = cookies.get(name);
-    if (value) return decodeURIComponent(value);
+    if (!value) continue;
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      // A malformed cookie is not a session: skip, so the auth walk moves on.
+      return null;
+    }
   }
   return null;
 }
