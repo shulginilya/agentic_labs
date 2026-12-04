@@ -95,7 +95,7 @@ To run a production build locally, set `AUTH_TRUST_HOST=true` in `.env.local`, t
 | `VERCEL_OIDC_TOKEN`          | one of   | Written by `eve link` / `vercel env pull`. On Vercel it is provided automatically.      |
 | `AUTH_TRUST_HOST`            | no       | `true` only for `pnpm start` outside Vercel.                                            |
 
-The agent's model is set in `agent/agent.ts` (`anthropic/claude-opus-5.5` through the AI Gateway).
+The agent's model is set in `agent/agent.ts`: `nvidia/nemotron-3.5-lightning-free` through the AI Gateway, a free-tier model. Free-tier models may keep or train on prompts and replies, so don't send them secrets. Change it with `pnpm exec eve set model <gateway model id>`; models are listed at <https://vercel.com/ai-gateway/models>.
 
 ## Deploy to Vercel
 
