@@ -99,14 +99,37 @@ The agent's model is set in `agent/agent.ts`: `nvidia/nemotron-3.5-lightning-fre
 
 ## Deploy to Vercel
 
-1. Push the repository to GitHub and import it in Vercel (framework: Next.js; the defaults work). Or, from the project root, run `pnpm exec eve link` and then `pnpm exec eve deploy`.
-2. Add a Postgres database from the Vercel Marketplace (for example Neon) and connect it to the project, so `DATABASE_URL` is set. Run the migrations against it once:
+Secrets are set by you, never committed. Each command below prompts for the value, so it does not land in your shell history or in this repository.
+
+1. **Link the project.** Install the CLI (`pnpm dlx vercel` works too) and run, from the project root:
    ```bash
-   DATABASE_URL="<production url>" pnpm db:migrate
+   pnpm exec eve link
    ```
-3. Create a second GitHub OAuth app for production, with callback `https://<your-domain>/api/auth/callback/github`.
-4. In the project's environment variables, set `AUTH_SECRET`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` and `AUTH_ALLOWED_GITHUB_LOGINS`. The agent uses the project's OIDC token for the AI Gateway, so `AI_GATEWAY_API_KEY` is optional on Vercel.
-5. Deploy. The Next.js app and the eve agent ship together as one project. Check `https://<your-domain>/api/health`.
+   This links (or creates) the Vercel project and connects it to `shulginilya/agentic_labs`, so every push to `main` deploys to Production. The agent uses the project's OIDC token for the AI Gateway, so `AI_GATEWAY_API_KEY` is not needed on Vercel.
+2. **Add a database.** In the Vercel dashboard, Storage, add a Postgres database from the Marketplace (for example Neon) and connect it to the project. That sets `DATABASE_URL` for Production.
+3. **Create a production GitHub OAuth app** at <https://github.com/settings/developers>, with callback URL `https://<production-url>/api/auth/callback/github`. A second app, separate from your local one, keeps each callback URL simple.
+4. **Set the Production variables:**
+   ```bash
+   vercel env add AUTH_SECRET production                # openssl rand -base64 33
+   vercel env add AUTH_GITHUB_ID production
+   vercel env add AUTH_GITHUB_SECRET production
+   vercel env add AUTH_ALLOWED_GITHUB_LOGINS production # comma-separated logins; empty means nobody
+   ```
+   `DATABASE_URL` comes from step 2. To use a key instead of OIDC, add `AI_GATEWAY_API_KEY` the same way.
+5. **Apply the migration to the production database**, once, and again after every `pnpm db:generate` that adds a migration:
+   ```bash
+   vercel env pull .env.production.local --environment=production
+   set -a; . ./.env.production.local; set +a
+   pnpm db:migrate
+   rm .env.production.local
+   ```
+   `.env.production.local` holds secrets and is git-ignored; delete it afterwards.
+6. **Deploy:** `git push` to `main`, or `vercel --prod`.
+7. **Check it:**
+   - `curl -i https://<production-url>/api/health` answers `200`.
+   - Sign in with an allowlisted GitHub account: you reach the dashboard.
+   - Sign in with an account that is not on the allowlist: you are refused and no session is created.
+   - Send a message in `/chat`: the agent replies.
 
 ## Notes
 
